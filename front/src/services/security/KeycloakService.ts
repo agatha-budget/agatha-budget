@@ -12,7 +12,7 @@ interface CallbackOneParam<T1 = void, T2 = void> {
  */
 const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
   keycloakInstance
-    .init({ onLoad: "login-required" })
+    .init({ onLoad: "check-sso", silentCheckSsoRedirectUri: window.location.origin + window.location.pathname })
     .then(function (authenticated) {
       if (authenticated) {
         onAuthenticatedCallback()
@@ -23,6 +23,7 @@ const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
     .catch((e) => {
       console.dir(e);
       console.log(`keycloak init exception: ${e}`);
+      keycloakInstance.login();
     });
 };
 
