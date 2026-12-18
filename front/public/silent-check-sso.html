@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Silent Check SSO</title>
+    <script src="https://user.agatha-budget.fr/auth/js/keycloak.js"></script>
+    <script>
+        // This page is used by Keycloak for silent authentication checks
+        // It should be as minimal as possible
+        const keycloak = Keycloak('/keycloak.json');
+        
+        keycloak.init({ onLoad: 'check-sso', silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html' })
+            .then(authenticated => {
+                if (authenticated) {
+                    console.log('Silent check: authenticated');
+                    // Store the token in parent window if this is in an iframe
+                    if (window.parent !== window) {
+                        window.parent.postMessage({ type: 'keycloak-silent-check-success', authenticated: true }, window.location.origin);
+                    }
+                } else {
+                    console.log('Silent check: not authenticated');
+                    if (window.parent !== window) {
+                        window.parent.postMessage({ type: 'keycloak-silent-check-success', authenticated: false }, window.location.origin);
+                    }
+                }
+                // Close the iframe or redirect back
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: 'keycloak-silent-check-complete' }, window.location.origin);
+                } else {
+                    // If not in iframe, redirect back to the app
+                    window.location.href = window.location.origin;
+                }
+            })
+            .catch(error => {
+                console.error('Silent check failed:', error);
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: 'keycloak-silent-check-error', error: error.message }, window.location.origin);
+                } else {
+                    window.location.href = window.location.origin;
+                }
+            });
+    </script>
+</head>
+<body>
+    <p>Loading...</p>
+</body>
+</html>

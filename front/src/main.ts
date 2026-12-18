@@ -27,9 +27,9 @@ const i18n = createI18n({
 console.log('version : ' + Properties.commitHash)
 
 const renderApp = () => {
-  // Configure axios interceptor BEFORE mounting the app
-  // This ensures all API calls made during component created/mounted hooks have the interceptor
-  HttpService.configureAxiosKeycloak();
+  // Configure axios interceptors BEFORE mounting the app
+  // This ensures all API calls made during component created/mounted hooks have the interceptors
+  HttpService.configureInterceptors();
   
   createApp(App)
   .use(createPinia())

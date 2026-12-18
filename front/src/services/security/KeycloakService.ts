@@ -12,10 +12,18 @@ interface CallbackOneParam<T1 = void, T2 = void> {
  */
 const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
   console.log('Keycloak init - current URL:', window.location.href);
-  console.log('Keycloak init - silentCheckSsoRedirectUri:', window.location.origin + window.location.pathname);
+  
+  // Use a fixed silent check-sso redirect URI to avoid path mismatch issues
+  const silentCheckSsoRedirectUri = window.location.origin + '/silent-check-sso.html';
+  console.log('Keycloak init - silentCheckSsoRedirectUri:', silentCheckSsoRedirectUri);
   
   keycloakInstance
-    .init({ onLoad: "check-sso", silentCheckSsoRedirectUri: window.location.origin + window.location.pathname })
+    .init({ 
+      onLoad: "check-sso", 
+      silentCheckSsoRedirectUri: silentCheckSsoRedirectUri,
+      pkceMethod: 'S256',
+      checkLoginIframe: false
+    })
     .then(function (authenticated) {
       console.log('Keycloak init - authenticated:', authenticated);
       if (authenticated) {
@@ -47,8 +55,31 @@ const UserRoles = (): string[] | undefined => {
   return keycloakInstance.resourceAccess["vuejs"].roles;
 };
 
-const updateToken = (successCallback?: (refreshed: boolean) => void) =>
-  keycloakInstance.updateToken(5).then(successCallback).catch(doLogin);
+const updateToken = (successCallback?: (refreshed: boolean) => void) => {
+  console.log('Keycloak - Attempting to update token');
+  
+  // Add timeout to prevent hanging
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Token refresh timeout after 10s')), 10000);
+  });
+  
+  return Promise.race([
+    keycloakInstance.updateToken(5),
+    timeoutPromise
+  ])
+    .then((refreshed) => {
+      console.log('Keycloak - Token updated successfully, refreshed:', refreshed);
+      if (successCallback) successCallback(refreshed);
+      return refreshed;
+    })
+    .catch((e) => {
+      console.error('Keycloak - Token refresh failed:', e);
+      // Don't automatically redirect to login on refresh failure
+      // This can cause infinite loops. Instead, just log and fail.
+      if (successCallback) successCallback(false);
+      return false;
+    });
+};
 
 const doLogin = keycloakInstance.login;
 

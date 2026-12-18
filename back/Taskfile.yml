@@ -14,9 +14,11 @@ tasks:
   test:
     cmds:
       - gradle test
-  jar:
+  deploy_jar:
     cmds:
       - gradle uberjar
+      - cp build/libs/agatha-backend-uber.jar /home/erica/_Agatha/code/deploy/release_back/agatha-backend-uber.jar
+      - message="🌱 ⚙️ - $(git rev-parse HEAD | cut -c1-6)" ; cd /home/erica/_Agatha/code/deploy/ ; echo $message release_back/build_number.txt ; git add release_back/* ; git commit -m "$message"
   run_jar:
     cmds:
       - task: jar
