@@ -14,8 +14,6 @@ import java.math.BigDecimal
 import open.tresorier.generated.jooq.main.tables.Operation as OperationTable
 import open.tresorier.generated.jooq.main.tables.pojos.Operation as JooqOperation
 
-typealias OperationWithDaughtersRecord = Record11<String, String, Int, Int, String, Int, Long, String, Boolean, Boolean, Result<OperationRecord>>
-
 class PgOperationDao(val configuration: Configuration) : IOperationDao {
 
     private val generatedDao: OperationDao = OperationDao(configuration)
@@ -100,63 +98,149 @@ class PgOperationDao(val configuration: Configuration) : IOperationDao {
     }
 
     private val operation: OperationTable = OPERATION.`as`("operation")
-    private val daughter: OperationTable = OPERATION.`as`("daughter")
-    private val categorizedDaughter: OperationTable = OPERATION.`as`("categorized_daughter")
 
-
-    // ready to use computed Field
-    private val daughters = multiset(
-        selectFrom(daughter).
-        where(daughter.MOTHER_OPERATION_ID.eq(operation.ID)))
-        .`as`("daughters")
-
-    // to be optimised but good enough
     override fun findByAccount(account: Account, category: Category?): List<OperationWithDaughters> {
-        val query = this.query
-            .selectDistinct(
-                operation.ID, operation.ACCOUNT_ID, operation.MONTH, operation.
-                DAY, operation.CATEGORY_ID, operation.AMOUNT, operation.ORDER_IN_DAY, operation.MEMO,
-                operation.PENDING, operation.LOCKED, daughters)
+        // First, fetch all mother operations for the account
+        val motherQuery = this.query
+            .select(
+                operation.ID, operation.ACCOUNT_ID, operation.MONTH, operation.DAY,
+                operation.CATEGORY_ID, operation.AMOUNT, operation.ORDER_IN_DAY, operation.MEMO,
+                operation.PENDING, operation.LOCKED
+            )
             .from(operation)
-            .leftJoin(categorizedDaughter).on(categorizedDaughter.MOTHER_OPERATION_ID.eq(operation.ID))
             .where(operation.ACCOUNT_ID.eq(account.id))
             .and(operation.MOTHER_OPERATION_ID.isNull)
-        category?.let{
-            query.and(operation.CATEGORY_ID.eq(it.id).or(categorizedDaughter.CATEGORY_ID.eq(it.id)))
+        
+        category?.let {
+            motherQuery.and(operation.CATEGORY_ID.eq(it.id))
         }
-        query.orderBy(operation.MONTH.desc(), operation.DAY.desc(), operation.ORDER_IN_DAY.desc())
-        val jooqOperationList = query.fetch()
+        
+        motherQuery.orderBy(operation.MONTH.desc(), operation.DAY.desc(), operation.ORDER_IN_DAY.desc())
+        
+        val motherOperations = motherQuery.fetch()
+        
+        // If no mother operations, return empty list early
+        if (motherOperations.isEmpty()) {
+            return emptyList()
+        }
+        
+        // Fetch all daughter operations in a single query
+        val motherIds = motherOperations.map { it.get(operation.ID) }
+        val daughterQuery = this.query
+            .selectFrom(OPERATION)
+            .where(OPERATION.MOTHER_OPERATION_ID.`in`(motherIds))
+            .orderBy(OPERATION.MONTH.desc(), OPERATION.DAY.desc(), OPERATION.ORDER_IN_DAY.desc())
+        
+        val daughterRecords = daughterQuery.fetch()
+        
+        // Group daughters by mother operation ID
+        val daughtersByMotherId = daughterRecords
+            .groupBy { it.motherOperationId }
+            .mapValues { (_, records) -> records.map { this.toOperation(it) } }
+        
+        // Build the result list
         val operationList: MutableList<OperationWithDaughters> = mutableListOf()
-        for (operationRecord : OperationWithDaughtersRecord in jooqOperationList) {
-            val operation = this.toOperationWithDaughter(operationRecord)
+        for (motherRecord in motherOperations) {
+            val daughters = daughtersByMotherId[motherRecord.get(operation.ID)] ?: emptyList()
+            
+            // Apply category filter to daughters if needed
+            val filteredDaughters = if (category != null) {
+                daughters.filter { it.categoryId == category.id }
+            } else {
+                daughters
+            }
+            
+            val operation = OperationWithDaughters(
+                motherRecord.get(operation.ACCOUNT_ID),
+                Day(
+                    Month.createFromComparable(motherRecord.get(operation.MONTH)),
+                    motherRecord.get(operation.DAY)
+                ),
+                motherRecord.get(operation.CATEGORY_ID),
+                motherRecord.get(operation.AMOUNT),
+                motherRecord.get(operation.ORDER_IN_DAY),
+                motherRecord.get(operation.MEMO),
+                motherRecord.get(operation.PENDING),
+                motherRecord.get(operation.LOCKED),
+                filteredDaughters,
+                motherRecord.get(operation.ID)
+            )
             operationList.add(operation)
         }
-
+        
         return operationList
     }
 
     override fun findByBudget(budget: Budget, category: Category?): List<OperationWithDaughters> {
-        val query = this.query
-            .selectDistinct(
-                operation.ID, operation.ACCOUNT_ID, operation.MONTH, operation.
-                DAY, operation.CATEGORY_ID, operation.AMOUNT, operation.ORDER_IN_DAY, operation.MEMO,
-                operation.PENDING, operation.LOCKED, daughters)
+        // First, fetch all mother operations for accounts in the budget
+        val motherQuery = this.query
+            .select(
+                operation.ID, operation.ACCOUNT_ID, operation.MONTH, operation.DAY,
+                operation.CATEGORY_ID, operation.AMOUNT, operation.ORDER_IN_DAY, operation.MEMO,
+                operation.PENDING, operation.LOCKED
+            )
             .from(operation)
-            .leftJoin(categorizedDaughter).on(categorizedDaughter.MOTHER_OPERATION_ID.eq(operation.ID))
             .join(ACCOUNT).on(operation.ACCOUNT_ID.eq(ACCOUNT.ID))
             .where(ACCOUNT.BUDGET_ID.eq(budget.id))
             .and(operation.MOTHER_OPERATION_ID.isNull)
-        category?.let{
-            query.and(operation.CATEGORY_ID.eq(it.id).or(categorizedDaughter.CATEGORY_ID.eq(it.id)))
+        
+        category?.let {
+            motherQuery.and(operation.CATEGORY_ID.eq(it.id))
         }
-        query.orderBy(operation.MONTH.desc(), operation.DAY.desc(), operation.ORDER_IN_DAY.desc())
-        val jooqOperationList = query.fetch()
+        
+        motherQuery.orderBy(operation.MONTH.desc(), operation.DAY.desc(), operation.ORDER_IN_DAY.desc())
+        
+        val motherOperations = motherQuery.fetch()
+        
+        // If no mother operations, return empty list early
+        if (motherOperations.isEmpty()) {
+            return emptyList()
+        }
+        
+        // Fetch all daughter operations in a single query
+        val motherIds = motherOperations.map { it.get(operation.ID) }
+        val daughterQuery = this.query
+            .selectFrom(OPERATION)
+            .where(OPERATION.MOTHER_OPERATION_ID.`in`(motherIds))
+            .orderBy(OPERATION.MONTH.desc(), OPERATION.DAY.desc(), OPERATION.ORDER_IN_DAY.desc())
+        
+        val daughterRecords = daughterQuery.fetch()
+        
+        // Group daughters by mother operation ID
+        val daughtersByMotherId = daughterRecords
+            .groupBy { it.motherOperationId }
+            .mapValues { (_, records) -> records.map { this.toOperation(it) } }
+        
+        // Build the result list
         val operationList: MutableList<OperationWithDaughters> = mutableListOf()
-        for (operationRecord : OperationWithDaughtersRecord in jooqOperationList) {
-            val operation = this.toOperationWithDaughter(operationRecord)
+        for (motherRecord in motherOperations) {
+            val daughters = daughtersByMotherId[motherRecord.get(operation.ID)] ?: emptyList()
+            
+            // Apply category filter to daughters if needed
+            val filteredDaughters = if (category != null) {
+                daughters.filter { it.categoryId == category.id }
+            } else {
+                daughters
+            }
+            
+            val operation = OperationWithDaughters(
+                motherRecord.get(operation.ACCOUNT_ID),
+                Day(
+                    Month.createFromComparable(motherRecord.get(operation.MONTH)),
+                    motherRecord.get(operation.DAY)
+                ),
+                motherRecord.get(operation.CATEGORY_ID),
+                motherRecord.get(operation.AMOUNT),
+                motherRecord.get(operation.ORDER_IN_DAY),
+                motherRecord.get(operation.MEMO),
+                motherRecord.get(operation.PENDING),
+                motherRecord.get(operation.LOCKED),
+                filteredDaughters,
+                motherRecord.get(operation.ID)
+            )
             operationList.add(operation)
         }
-
+        
         return operationList
     }
 
@@ -249,23 +333,5 @@ class PgOperationDao(val configuration: Configuration) : IOperationDao {
         )
     }
 
-    private fun toOperationWithDaughter(record: OperationWithDaughtersRecord ): OperationWithDaughters {
-        val daughtersList: MutableList<Operation> = mutableListOf()
-        for (daughter in record.get(daughters)) {
-            val operation = this.toOperation(daughter)
-            daughtersList.add(operation)
-        }
-        return OperationWithDaughters(
-            record.get(OPERATION.ACCOUNT_ID),
-            Day(Month.createFromComparable(record.get(OPERATION.MONTH)), record.get(OPERATION.DAY)),
-            record.get(OPERATION.CATEGORY_ID),
-            record.get(OPERATION.AMOUNT),
-            record.get(OPERATION.ORDER_IN_DAY),
-            record.get(OPERATION.MEMO),
-            record.get(OPERATION.PENDING),
-            record.get(OPERATION.LOCKED),
-            daughtersList,
-            record.get(OPERATION.ID),
-        )
-    }
+
 }
