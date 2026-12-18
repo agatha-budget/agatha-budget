@@ -11,18 +11,24 @@ interface CallbackOneParam<T1 = void, T2 = void> {
  * @param onAuthenticatedCallback
  */
 const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
+  console.log('Keycloak init - current URL:', window.location.href);
+  console.log('Keycloak init - silentCheckSsoRedirectUri:', window.location.origin + window.location.pathname);
+  
   keycloakInstance
     .init({ onLoad: "check-sso", silentCheckSsoRedirectUri: window.location.origin + window.location.pathname })
     .then(function (authenticated) {
+      console.log('Keycloak init - authenticated:', authenticated);
       if (authenticated) {
+        console.log('Keycloak - User is authenticated, rendering app');
         onAuthenticatedCallback()
       } else {
+        console.log('Keycloak - User NOT authenticated');
         alert('non authenticated')
       }
     })
     .catch((e) => {
-      console.dir(e);
-      console.log(`keycloak init exception: ${e}`);
+      console.error('Keycloak init exception:', e);
+      console.error('Keycloak init - full error:', JSON.stringify(e, null, 2));
       keycloakInstance.login();
     });
 };
