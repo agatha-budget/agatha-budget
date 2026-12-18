@@ -4,7 +4,7 @@ with pkgs;
 
 mkShell {
 buildInputs = [
-nodejs_24 jdk11 git go-task
+nodejs_26 jdk11 git go-task
 
 ];
 shellHook = ''

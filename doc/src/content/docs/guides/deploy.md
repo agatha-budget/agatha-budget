@@ -167,14 +167,30 @@ task update
 
 # Let's save the day 
 
+## create backup
+
+In the clevercloud interface copy the pgsql 
+
+```sh
+pg_dump -h database.host.net -p 1234 -U name-of-the-user -d name-of-the-database -f database_backup -F c
+```
+
+-F c is the format of the export needed to be used with pg_restore
+
 ## import backup
 
-- create a new database from scratch
+- create a new database from scratch 
+
+- fix the backup to make it compatible with the new db (change the name of the role accordingly) : 
+```sh
+sed -i -e 's/user_old_db/user_new_db/g' database_backup
+```
 - import the backup
 
 ```sh
 pg_restore -h database.host.net -p 1234 -U name-of-the-user -d name-of-the-database -c database_backup
 ```
+There will be error messages but if checking the table the data will be here !
 - then, see "change the database" section
 
 /!\ Warning ! Do not import the data in the current database. This is likely to create a migration conflict between the current structure and the former data

@@ -34,3 +34,5 @@ doc/dist
 deploy/gradle.properties
 **/result
 old_db/
+
+front/properties.ts
