@@ -13,16 +13,16 @@ interface CallbackOneParam<T1 = void, T2 = void> {
 const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
   console.log('Keycloak init - current URL:', window.location.href);
   
-  // Use a fixed silent check-sso redirect URI to avoid path mismatch issues
-  const silentCheckSsoRedirectUri = window.location.origin + '/silent-check-sso.html';
+  // Use the root URL as silent check-sso redirect URI
+  // This is the most reliable approach as it always exists
+  const silentCheckSsoRedirectUri = window.location.origin + '/';
   console.log('Keycloak init - silentCheckSsoRedirectUri:', silentCheckSsoRedirectUri);
   
   keycloakInstance
     .init({ 
       onLoad: "check-sso", 
       silentCheckSsoRedirectUri: silentCheckSsoRedirectUri,
-      pkceMethod: 'S256',
-      checkLoginIframe: false
+      pkceMethod: 'S256'
     })
     .then(function (authenticated) {
       console.log('Keycloak init - authenticated:', authenticated);

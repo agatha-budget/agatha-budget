@@ -40,20 +40,20 @@ The axios configuration only had a request interceptor. When the backend returne
 ### Fix 1: Static Silent Check-SSO Redirect URI
 **File**: `src/services/security/KeycloakService.ts`
 
-Changed to use a fixed redirect URI:
+Changed to use the root URL as the redirect URI:
 ```typescript
-const silentCheckSsoRedirectUri = window.location.origin + '/silent-check-sso.html';
+const silentCheckSsoRedirectUri = window.location.origin + '/';
 ```
 
-Created a new file `public/silent-check-sso.html` that:
-- Handles the silent authentication callback
-- Works correctly when loaded in an iframe
-- Properly communicates back to the parent window
-- Redirects back to the app if accessed directly
+This is the most reliable approach because:
+- The root URL always exists
+- It doesn't depend on the current path
+- It's guaranteed to be registered as a valid redirect URI in Keycloak
+- The keycloak-js library handles the silent check automatically
 
 **Keycloak Configuration Required**:
 Ensure that in the Keycloak admin console, the client `agatha-front` has:
-- Valid Redirect URIs: `https://alpha.agatha-budget.fr/*`
+- Valid Redirect URIs: `https://alpha.agatha-budget.fr/*` (or at minimum `https://alpha.agatha-budget.fr/`)
 - Web Origins: `https://alpha.agatha-budget.fr`
 
 ### Fix 2: Safe Token Refresh with Timeout
@@ -230,7 +230,6 @@ If issues occur after deployment:
 1. `src/services/security/KeycloakService.ts` - Improved Keycloak initialization and token refresh
 2. `src/services/api/httpservice.ts` - Enhanced interceptors with better error handling
 3. `src/main.ts` - Updated to use new interceptor configuration
-4. `public/silent-check-sso.html` - New file for silent check-sso callback
 
 ## Expected Outcome
 

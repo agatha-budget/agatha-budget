@@ -11,7 +11,6 @@ files=(
     "src/services/security/KeycloakService.ts"
     "src/services/api/httpservice.ts"
     "src/main.ts"
-    "public/silent-check-sso.html"
 )
 
 all_files_exist=true
@@ -32,8 +31,8 @@ fi
 echo ""
 echo "2. Checking KeycloakService.ts for fixes..."
 
-# Check for fixed silentCheckSsoRedirectUri
-if grep -q "silentCheckSsoRedirectUri = window.location.origin + '/silent-check-sso.html'" src/services/security/KeycloakService.ts; then
+# Check for fixed silentCheckSsoRedirectUri (using root URL)
+if grep -q "silentCheckSsoRedirectUri = window.location.origin + '/'" src/services/security/KeycloakService.ts; then
     echo "   ✓ Fixed silentCheckSsoRedirectUri found"
 else
     echo "   ✗ Fixed silentCheckSsoRedirectUri not found"
@@ -95,20 +94,13 @@ else
 fi
 
 echo ""
-echo "5. Checking silent-check-sso.html..."
+echo "5. Checking silentCheckSsoRedirectUri uses root URL..."
 
-# Check for keycloak script
-if grep -q "keycloak.js" public/silent-check-sso.html; then
-    echo "   ✓ Keycloak script included"
+# Check for root URL redirect URI
+if grep -q "silentCheckSsoRedirectUri = window.location.origin + '/'" src/services/security/KeycloakService.ts; then
+    echo "   ✓ Using root URL for silentCheckSsoRedirectUri"
 else
-    echo "   ✗ Keycloak script not found"
-fi
-
-# Check for silent check handling
-if grep -q "silent-check-sso" public/silent-check-sso.html; then
-    echo "   ✓ Silent check handling present"
-else
-    echo "   ✗ Silent check handling not found"
+    echo "   ✗ Not using root URL for silentCheckSsoRedirectUri"
 fi
 
 echo ""
