@@ -55,7 +55,7 @@ const UserRoles = (): string[] | undefined => {
   return keycloakInstance.resourceAccess["vuejs"].roles;
 };
 
-const updateToken = (successCallback?: (refreshed: boolean) => void) => {
+const updateToken = async (): Promise<boolean> => {
   console.log('Keycloak - Attempting to update token');
   
   // Add timeout to prevent hanging
@@ -63,22 +63,40 @@ const updateToken = (successCallback?: (refreshed: boolean) => void) => {
     setTimeout(() => reject(new Error('Token refresh timeout after 10s')), 10000);
   });
   
-  return Promise.race([
-    keycloakInstance.updateToken(5),
-    timeoutPromise
-  ])
-    .then((refreshed) => {
-      console.log('Keycloak - Token updated successfully, refreshed:', refreshed);
-      if (successCallback) successCallback(refreshed);
-      return refreshed;
-    })
-    .catch((e) => {
-      console.error('Keycloak - Token refresh failed:', e);
-      // Don't automatically redirect to login on refresh failure
-      // This can cause infinite loops. Instead, just log and fail.
-      if (successCallback) successCallback(false);
-      return false;
-    });
+  try {
+    const refreshed = await Promise.race([
+      keycloakInstance.updateToken(5),
+      timeoutPromise
+    ]);
+    console.log('Keycloak - Token updated successfully, refreshed:', refreshed);
+    return refreshed;
+  } catch (e) {
+    console.error('Keycloak - Token refresh failed:', e);
+    // Don't automatically redirect to login on refresh failure
+    // This can cause infinite loops. Instead, just log and fail.
+    throw e; // Re-throw the error for the caller to handle
+  }
+};
+
+/**
+ * Checks if the current token is valid and not expired
+ * @returns boolean - true if token is valid, false otherwise
+ */
+const isTokenValid = (): boolean => {
+  const token = keycloakInstance.token;
+  if (!token) return false;
+  
+  try {
+    const tokenPayload = JSON.parse(atob(token.split('.')[1]));
+    const expiresAt = tokenPayload.exp * 1000; // Convert to milliseconds
+    const now = Date.now();
+    const buffer = 5000; // 5 seconds buffer
+    
+    return expiresAt - now > buffer;
+  } catch (e) {
+    console.error('Keycloak - Error checking token validity:', e);
+    return false;
+  }
 };
 
 const doLogin = keycloakInstance.login;
@@ -93,6 +111,7 @@ const KeycloakService = {
   GetUserRoles: UserRoles,
   UpdateToken: updateToken,
   IsLoggedIn: isLoggedIn,
+  IsTokenValid: isTokenValid,
 };
 
 export default KeycloakService;

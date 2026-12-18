@@ -20,60 +20,55 @@ let tokenRefreshPromise: Promise<boolean> | null = null;
 const configureAxiosKeycloak = (): void => {
   _axios.interceptors.request.use(
     async (config: InternalAxiosRequestConfig): Promise<InternalAxiosRequestConfig> => {
-      let _config = config;
-      if (KeyCloakService.IsLoggedIn()) {
-        const token = KeyCloakService.GetAccesToken();
-        if (token) {
-          try {
-            const tokenPayload = JSON.parse(atob(token.split('.')[1]));
-            const expiresAt = tokenPayload.exp * 1000; // Convert to milliseconds
-            const now = Date.now();
-            const buffer = 5000; // 5 seconds buffer
-            
-            if (expiresAt - now < buffer) {
-              // Token is about to expire, refresh it
-              // Use a singleton promise to avoid multiple concurrent refreshes
-              if (!tokenRefreshPromise) {
-                console.log('HttpService - Token expiring soon, refreshing...');
-                tokenRefreshPromise = new Promise((resolve) => {
-                  KeyCloakService.UpdateToken((refreshed) => {
-                    console.log('HttpService - Token refresh completed, refreshed:', refreshed);
-                    tokenRefreshPromise = null;
-                    resolve(refreshed);
-                  });
-                }).catch((e) => {
-                  console.error('HttpService - Token refresh failed:', e);
-                  tokenRefreshPromise = null;
-                  // Even if refresh failed, resolve to allow the request to proceed
-                  // The backend will reject with 401 if token is invalid
-                  return false;
-                });
-              }
-              await tokenRefreshPromise;
-            }
-          } catch (e) {
-            console.error('HttpService - Error parsing token:', e);
-            // If token is invalid, try to refresh it
-            if (!tokenRefreshPromise) {
-              console.log('HttpService - Token invalid, attempting refresh...');
-              tokenRefreshPromise = new Promise((resolve) => {
-                KeyCloakService.UpdateToken((refreshed) => {
-                  console.log('HttpService - Token refresh completed, refreshed:', refreshed);
-                  tokenRefreshPromise = null;
-                  resolve(refreshed);
-                });
-              }).catch((e) => {
-                console.error('HttpService - Token refresh failed:', e);
-                tokenRefreshPromise = null;
-                return false;
-              });
-            }
-            await tokenRefreshPromise;
-          }
-        }
-        _config = cb(config);
+      if (!KeyCloakService.IsLoggedIn()) {
+        console.log('HttpService - User not logged in, redirecting to login');
+        KeyCloakService.CallLogOut();
+        return Promise.reject(new Error('Not authenticated'));
       }
-      return _config;
+
+      const token = KeyCloakService.GetAccesToken();
+      if (!token) {
+        console.log('HttpService - No token available, redirecting to login');
+        KeyCloakService.CallLogOut();
+        return Promise.reject(new Error('No token available'));
+      }
+
+      // Vérification du token via la méthode dédiée
+      if (!KeyCloakService.IsTokenValid()) {
+        console.log('HttpService - Token is invalid or expiring soon, refreshing...');
+        // Utilisation d'une promesse singleton pour éviter les refresh multiples
+        if (!tokenRefreshPromise) {
+          tokenRefreshPromise = KeyCloakService.UpdateToken()
+            .then((refreshed) => {
+              console.log('HttpService - Token refresh completed, refreshed:', refreshed);
+              tokenRefreshPromise = null;
+              if (!refreshed) {
+                throw new Error('Token refresh failed');
+              }
+              return true;
+            })
+            .catch((e) => {
+              console.error('HttpService - Token refresh failed:', e);
+              tokenRefreshPromise = null;
+              throw e;
+            });
+        }
+        try {
+          await tokenRefreshPromise;
+        } catch {
+          // Si le refresh échoue, on redirige vers le login
+          console.log('HttpService - Token invalid and refresh failed, redirecting to login');
+          KeyCloakService.CallLogOut();
+          return Promise.reject(new Error('Token invalid and refresh failed'));
+        }
+      }
+
+      // On ajoute le token à la requête
+      config.headers.Authorization = `Bearer ${KeyCloakService.GetAccesToken()}`;
+      return config;
+    },
+    (error) => {
+      return Promise.reject(error);
     }
   );
 };
@@ -84,32 +79,34 @@ const getAxiosClient = (): AxiosInstance => _axios;
 const configureResponseInterceptor = (): void => {
   _axios.interceptors.response.use(
     (response) => response,
-    (error) => {
-      if (error.response && error.response.status === 401) {
-        console.log('HttpService - Received 401, token might be expired or invalid');
-        // Clear the token refresh promise to allow retry
-        tokenRefreshPromise = null;
-        
-        // Check if we should redirect to login
-        if (KeyCloakService.IsLoggedIn()) {
-          console.log('HttpService - User was logged in, attempting to refresh token...');
-          // Try to refresh token once more
-          return KeyCloakService.UpdateToken()
-            .then(() => {
-              // Retry the original request
-              return _axios(error.config);
-            })
-            .catch(() => {
-              // If refresh fails, redirect to login
-              console.log('HttpService - Token refresh failed, redirecting to login');
-              KeyCloakService.CallLogOut();
-              return Promise.reject(error);
-            });
-        } else {
-          console.log('HttpService - User not logged in, redirecting to login');
+    async (error) => {
+      const originalRequest = error.config;
+
+      if (error.response?.status === 401 && !originalRequest._retry) {
+        originalRequest._retry = true;
+        tokenRefreshPromise = null; // Réinitialisation de la promesse de refresh
+
+        try {
+          console.log('HttpService - Received 401, attempting to refresh token...');
+          await KeyCloakService.UpdateToken();
+
+          // On met à jour le token dans la requête originale
+          originalRequest.headers.Authorization = `Bearer ${KeyCloakService.GetAccesToken()}`;
+          return _axios(originalRequest);
+        } catch (refreshError) {
+          console.error('HttpService - Token refresh failed after 401:', refreshError);
+          console.log('HttpService - Redirecting to login');
           KeyCloakService.CallLogOut();
+          return Promise.reject(refreshError);
         }
       }
+
+      // Gestion des autres erreurs
+      if (error.response?.status === 403) {
+        console.log('HttpService - Received 403, redirecting to login');
+        KeyCloakService.CallLogOut();
+      }
+
       return Promise.reject(error);
     }
   );
