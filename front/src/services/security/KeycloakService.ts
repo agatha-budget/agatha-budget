@@ -30,8 +30,8 @@ const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
         console.log('Keycloak - User is authenticated, rendering app');
         onAuthenticatedCallback()
       } else {
-        console.log('Keycloak - User NOT authenticated');
-        alert('non authenticated')
+        console.log('Keycloak - User NOT authenticated, redirecting to login');
+        keycloakInstance.login();
       }
     })
     .catch((e) => {
