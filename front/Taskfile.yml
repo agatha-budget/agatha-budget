@@ -20,14 +20,26 @@ tasks:
     cmds:
       - sh ./scripts/set_alpha_properties.sh
       - task: build
+      - rm -r /home/erica/_Agatha/code/deploy/release_front/alpha/dist
+      - mv dist /home/erica/_Agatha/code/deploy/release_front/alpha/
+      - cp properties.ts /home/erica/_Agatha/code/deploy/release_front/alpha/
+      - message="🌱 🎨 - $(git rev-parse HEAD | cut -c1-6)" ; cd /home/erica/_Agatha/code/deploy/ ; git add release_front/alpha/* ; git commit -m "$message"
   build_for_beta:
     cmds:
       - sh ./scripts/set_beta_properties.sh
       - task: build
+      - rm -r /home/erica/_Agatha/code/deploy/release_front/beta/dist
+      - mv dist /home/erica/_Agatha/code/deploy/release_front/beta/
+      - cp properties.ts /home/erica/_Agatha/code/deploy/release_front/beta/
+      - message=" ⚗️ 🎨 - $(git rev-parse HEAD | cut -c1-6)" ; cd /home/erica/_Agatha/code/deploy/ ; git add release_front/beta/* ; git commit -m "$message"
   build_for_prod:
     cmds:
       - sh ./scripts/set_prod_properties.sh
       - task: build
+      - rm -r /home/erica/_Agatha/code/deploy/release_front/default/dist
+      - mv dist /home/erica/_Agatha/code/deploy/release_front/default/
+      - cp properties.ts /home/erica/_Agatha/code/deploy/release_front/default/
+      - message=" ✨ 🎨 - $(git rev-parse HEAD | cut -c1-6)" ; cd /home/erica/_Agatha/code/deploy/ ; git add release_front/default/* ; git commit -m "$message"
   apigen:
     cmds:
       - java -jar openapi-generator-cli-7.5.0.jar generate -g typescript-axios -i src/services/api/openapi.yaml -o src/services/api/openApi
