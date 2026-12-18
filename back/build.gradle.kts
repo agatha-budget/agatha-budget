@@ -9,32 +9,32 @@ val DB_VERSION: String by project
 
 val TEST_DB_URL: String by project
 
-// Lib Versions
-val kotlin_version="2.1.10" // jan 2025 - when updated also change kotlin("jvm")
-val koin_version= "4.0.2" // jan 2025
-val junit_version="5.11.4" // dec 2024
-val postgres_version="42.7.5" // jan 2025
-val flywaydb_version="11.3.3" // juillet 2024 - update in plugin too
-val jooq_version="3.20.0" // fev 2025 - update in plugin too
-val mock_version="1.13.16" //jan 2025
-val logback_version="1.5.16" // jan 2025
-val javalin_version="6.4.0" // dec 2024
-val jackson_version="2.18.2" // nov 2024
-val stripe_version="28.3.1" // fevrier 2025 
-val json_version="20250107" // jan 2025
-val jjwt_version="0.12.6" // jun 2024
+// Lib Versions (see https://mvnrepository.com/search?q=flywaydb)
+val kotlin_version="2.3.20" // mar 2026 - when updated also change kotlin("jvm")
+val koin_version= "4.2.2" // mar 2026
+val junit_version="6.1.1" // jun 2026
+val postgres_version="42.7.13" // jul 2026
+val flywaydb_version="12.10.0" // jul 2026 - update in plugin too
+val jooq_version="3.21.6" // jun 2026 - update in plugin too
+val mock_version="1.14.11" //mai 2026
+val logback_version="1.5.38" // jul 2026
+val javalin_version="7.2.2" // dec 2024
+val jackson_version="3.2.1" // jul 2026
+val stripe_version="33.1.0" // jun 2026
+val json_version="20260522" // mai 2026
+val jjwt_version="0.13.0" // aug 2025
 
 
 buildscript {
     dependencies {
-        classpath("org.flywaydb:flyway-database-postgresql:11.3.3") // cf flywaydb
+        classpath("org.flywaydb:flyway-database-postgresql:12.10.0") // cf flywaydb
     }
 }
 
 plugins {
-    kotlin("jvm") version "2.1.10" // cf kotlin_version
-    id("org.flywaydb.flyway") version "11.3.3" // cf flywaydb
-    id("org.jooq.jooq-codegen-gradle") version "3.20.0" // cf jooq version
+    kotlin("jvm") version "2.3.20" // cf kotlin_version
+    id("org.flywaydb.flyway") version "12.10.0" // cf flywaydb
+    id("org.jooq.jooq-codegen-gradle") version "3.21.6" // cf jooq version
     jacoco
     application
 }
@@ -64,8 +64,8 @@ dependencies {
 
     // API and Serialisation
     implementation("io.javalin:javalin:$javalin_version") 
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:$jackson_version")
-    implementation("com.fasterxml.jackson.core:jackson-databind:$jackson_version")
+    implementation("tools.jackson.module:jackson-module-kotlin:$jackson_version")
+    implementation("tools.jackson.core:jackson-databind:$jackson_version")
 
     // koin
     testImplementation ("io.insert-koin:koin-test-junit5:$koin_version")
@@ -76,11 +76,11 @@ dependencies {
     testImplementation("org.postgresql:postgresql:$postgres_version")
 
     jooqCodegen("org.postgresql:postgresql:$postgres_version")
-    jooqCodegen("org.postgresql:postgresql:$postgres_version")
 
     // Junit
     testImplementation("org.junit.jupiter:junit-jupiter-api:$junit_version")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:$junit_version")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     // Mock
     testImplementation("io.mockk:mockk:$mock_version")
@@ -106,7 +106,7 @@ dependencies {
 }
 
 tasks.clean {
-    doLast { delete(project.file(generatedDir)) }
+    delete(layout.projectDirectory.dir(generatedDir))
 }
 
 flyway {
@@ -134,6 +134,7 @@ tasks.register<org.flywaydb.gradle.task.FlywayCleanTask>("cleanDatabase") {
     url = DB_URL
 }
 
+// Invocation of Task.project at execution time has been deprecated. => See Flywaydb (task )
 tasks.register<org.flywaydb.gradle.task.FlywayCleanTask>("cleanTestDatabase") {
     url = TEST_DB_URL
 }
@@ -221,8 +222,9 @@ tasks.named("migrateTestDatabase") {
 
 tasks.jacocoTestReport {
     dependsOn(tasks.test) // tests are required to run before generating the report
+    val path = "file://${project.rootDir}/build/reports/jacoco/test/html/index.html"
     doLast {
-        println("file://${project.rootDir}/build/reports/jacoco/test/html/index.html")
+        println(path)
     }
     classDirectories.setFrom(
             files(classDirectories.files.map {

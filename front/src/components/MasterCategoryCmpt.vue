@@ -44,8 +44,10 @@
         </tr>
       </template>
       <tr v-if="!archived && edit" class="categoryBudget actionLabelIcon addCategoryRow">
-        <span class="illustration btn fas fa-plus"/>
-        <div v-on:click="createCategory" class="text">{{ $t("ADD_CATEGORY") }}</div>
+        <td>
+          <span class="illustration btn fas fa-plus"/>
+          <div v-on:click="createCategory" class="text">{{ $t("ADD_CATEGORY") }}</div>
+        </td>
       </tr>
 
     </tbody>
@@ -132,7 +134,7 @@ export default defineComponent({
     computeStringToCents (amount: string): number {
       return Calcul.computeStringToCents(amount)
     },
-    getValue(e: Event): any {
+    getValue(e: Event): string {
       return EventUtils.getInputValue(e)
     }
   }
