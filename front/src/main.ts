@@ -7,7 +7,6 @@ import localeEN from '@/assets/locale/en.json'
 import localeFR from '@/assets/locale/fr.json'
 import HttpService from "@/services/api/httpservice"
 import KeyCloakService from "@/services/security/KeycloakService"
-import 'bootstrap'
 import { createI18n, type IntlDateTimeFormats } from 'vue-i18n'
 import Properties from '../properties'
 import router from './router'
