@@ -31,6 +31,7 @@ fun main() {
                     it.allowHost(
                         properties.get(ALLOWED_ORIGIN_FRONT),
                         properties.get(ALLOWED_ORIGIN_BETA_FRONT),
+                        properties.get(ALLOWED_ORIGIN_ALPHA_FRONT),
                         properties.get(ALLOWED_ORIGIN_STRIPE),
                     )
                 }
