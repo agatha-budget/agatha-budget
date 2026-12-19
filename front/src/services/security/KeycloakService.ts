@@ -18,12 +18,19 @@ const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
   const silentCheckSsoRedirectUri = window.location.origin + '/';
   console.log('Keycloak init - silentCheckSsoRedirectUri:', silentCheckSsoRedirectUri);
   
-  keycloakInstance
-    .init({ 
+  // Add a timeout to the init promise
+  const initWithTimeout = Promise.race([
+    keycloakInstance.init({ 
       onLoad: "check-sso", 
       silentCheckSsoRedirectUri: silentCheckSsoRedirectUri,
       pkceMethod: 'S256'
+    }),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('Keycloak init timeout after 15s')), 15000);
     })
+  ]);
+  
+  initWithTimeout
     .then(function (authenticated) {
       console.log('Keycloak init - authenticated:', authenticated);
       if (authenticated) {
@@ -37,6 +44,10 @@ const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
     .catch((e) => {
       console.error('Keycloak init exception:', e);
       console.error('Keycloak init - full error:', JSON.stringify(e, null, 2));
+      // If it's a timeout, try to redirect to login
+      if (e.message && e.message.includes('timeout')) {
+        console.error('Keycloak init timed out, redirecting to login');
+      }
       keycloakInstance.login();
     });
 };
@@ -72,6 +83,10 @@ const updateToken = async (): Promise<boolean> => {
     return refreshed;
   } catch (e) {
     console.error('Keycloak - Token refresh failed:', e);
+    // Check if this is a timeout error
+    if (e.message && e.message.includes('timeout')) {
+      console.error('Keycloak - Token refresh timed out');
+    }
     // Don't automatically redirect to login on refresh failure
     // This can cause infinite loops. Instead, just log and fail.
     throw e; // Re-throw the error for the caller to handle

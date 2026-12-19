@@ -5,14 +5,16 @@ import axios, { AxiosError, type AxiosResponse } from 'axios'
 
 export default class PersonService {
   public static async getPerson(): Promise<Person> {
-    return personApi
-      .getPerson()
-      .then((r: AxiosResponse) => {
-        return r.data
-      })
-      .catch((e: AxiosError) => {
+    try {
+      const r = await personApi.getPerson()
+      return r.data
+    } catch (e) {
+      console.error('PersonService - Failed to get person:', e)
+      if (axios.isAxiosError(e)) {
         redirectOnApiError(e)
-      })
+      }
+      throw e
+    }
   }
 
   public static async rename(newName: string) {

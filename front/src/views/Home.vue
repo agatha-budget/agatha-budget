@@ -33,8 +33,29 @@ import { defineComponent } from 'vue';
 
 export default defineComponent({
   name: 'HomeView',
+  data() {
+    return {
+      loadingTimeout: null as ReturnType<typeof setTimeout> | null
+    }
+  },
   created: async function () {
-    usePersonStore().init()
+    // Set a timeout for loading - if it takes too long, show an error
+    this.loadingTimeout = setTimeout(() => {
+      console.error('HomeView - Loading timed out after 30 seconds')
+      alert('Le chargement prend trop de temps. Veuillez rafraîchir la page.')
+    }, 30000)
+    
+    try {
+      await usePersonStore().init()
+    } catch (e) {
+      console.error('HomeView - Failed to initialize:', e)
+      alert('Une erreur est survenue lors du chargement. Veuillez rafraîchir la page.')
+    } finally {
+      if (this.loadingTimeout) {
+        clearTimeout(this.loadingTimeout)
+        this.loadingTimeout = null
+      }
+    }
   },
   components: {
     BudgetCmpt,

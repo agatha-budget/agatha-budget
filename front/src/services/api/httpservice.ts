@@ -8,7 +8,9 @@ const HttpMethods = {
   DELETE: "DELETE",
 };
 
-const _axios = axios.create();
+const _axios = axios.create({
+  timeout: 30000, // 30 seconds timeout for all requests
+});
 
 const cb = (config: InternalAxiosRequestConfig) => {
   config.headers.Authorization = `Bearer ${KeyCloakService.GetAccesToken()}`;
@@ -38,7 +40,15 @@ const configureAxiosKeycloak = (): void => {
         console.log('HttpService - Token is invalid or expiring soon, refreshing...');
         // Utilisation d'une promesse singleton pour éviter les refresh multiples
         if (!tokenRefreshPromise) {
-          tokenRefreshPromise = KeyCloakService.UpdateToken()
+          // Add a timeout to the token refresh promise itself
+          const refreshWithTimeout = Promise.race([
+            KeyCloakService.UpdateToken(),
+            new Promise<never>((_, reject) => {
+              setTimeout(() => reject(new Error('Token refresh timeout in interceptor')), 15000);
+            })
+          ]);
+          
+          tokenRefreshPromise = refreshWithTimeout
             .then((refreshed) => {
               console.log('HttpService - Token refresh completed, refreshed:', refreshed);
               tokenRefreshPromise = null;
@@ -55,11 +65,11 @@ const configureAxiosKeycloak = (): void => {
         }
         try {
           await tokenRefreshPromise;
-        } catch {
+        } catch (e) {
           // Si le refresh échoue, on redirige vers le login
-          console.log('HttpService - Token invalid and refresh failed, redirecting to login');
+          console.log('HttpService - Token invalid and refresh failed, redirecting to login. Error:', e);
           KeyCloakService.CallLogOut();
-          return Promise.reject(new Error('Token invalid and refresh failed'));
+          return Promise.reject(new Error('Token invalid and refresh failed: ' + (e.message || String(e))));
         }
       }
 

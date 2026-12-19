@@ -31,11 +31,18 @@ const renderApp = () => {
   // This ensures all API calls made during component created/mounted hooks have the interceptors
   HttpService.configureInterceptors();
   
-  createApp(App)
-  .use(createPinia())
-  .use(router)
-  .use(i18n)
-  .mount("#app");
+  const app = createApp(App)
+  
+  // Global error handler
+  app.config.errorHandler = (err, instance, info) => {
+    console.error('Global error handler:', err, info)
+    // You can show a user-friendly error message here
+  }
+  
+  app.use(createPinia())
+    .use(router)
+    .use(i18n)
+    .mount("#app");
 };
 
 KeyCloakService.CallLogin(renderApp);
