@@ -62,63 +62,93 @@ export const useBudgetStore = defineStore('budget', {
       }
     },
     getOrderedMasterCategory(): MasterCategory[] {
-      return this.masterCategories.sort(function(a,b) {
-        return (a.name < b.name) ? -1 : 1 
+      // Ensure masterCategories is always an array
+      if (!Array.isArray(this.masterCategories)) {
+        console.error('budgetStore - masterCategories is not an array:', this.masterCategories)
+        return []
+      }
+      // Create a copy to avoid mutating the original array
+      return [...this.masterCategories].sort(function(a,b) {
+        // Handle cases where name might be undefined
+        const nameA = a?.name || ''
+        const nameB = b?.name || ''
+        return (nameA < nameB) ? -1 : (nameA > nameB) ? 1 : 0
       })
     },
     getMasterCategoryById(masterCategoryId: string): MasterCategory | null {
+      if (!Array.isArray(this.masterCategories)) {
+        return null
+      }
       for (const masterCategory of this.masterCategories) {
-        if (masterCategory.id === masterCategoryId) {
+        if (masterCategory?.id === masterCategoryId) {
           return masterCategory
         }
       }
       return null
     },
     getCategoryById(categoryId: string): Category | null {
+      if (!Array.isArray(this.categories)) {
+        return null
+      }
       for (const category of this.categories) {
-        if (category.id === categoryId) {
+        if (category?.id === categoryId) {
           return category
         }
       }
       return null
     },
     getCategoriesByMasterCategory(masterCategory: MasterCategory, archived: boolean): Category[] {
+      if (!Array.isArray(this.categories) || !masterCategory?.id) {
+        return []
+      }
       const categories: Category[] = []
       for (const category of this.categories) {
-        if (category.masterCategoryId === masterCategory.id && category.archived === archived) {
+        if (category?.masterCategoryId === masterCategory.id && category?.archived === archived) {
           categories.push(category)
         }
       }
       return this.orderCategory(categories)
     },
     getCategoriesByArchivedStatus(archived: boolean): Category[] {
+      if (!Array.isArray(this.categories)) {
+        return []
+      }
       const categories: Category[] = []
       for (const category of this.categories) {
-        if (category.archived === archived) {
+        if (category?.archived === archived) {
           categories.push(category)
         }
       }
       return categories
     },
     getAccountById(accountId: string): Account | null {
+      if (!Array.isArray(this.accounts)) {
+        return null
+      }
       for (const account of this.accounts) {
-        if (account.id === accountId) {
+        if (account?.id === accountId) {
           return account
         }
       }
       return null
     },
     getAccountByBankAccountId(bankAccountId: string): Account | null {
+      if (!Array.isArray(this.accounts)) {
+        return null
+      }
       for (const account of this.accounts) {
-        if (account.bankAccountId === bankAccountId) {
+        if (account?.bankAccountId === bankAccountId) {
           return account
         }
       }
       return null
     },
     orderCategory(categories: Category[]): Category[] {
-      return categories.sort(function(a,b) {
-        return (a.name < b.name) ? -1 : 1 
+      // Create a copy to avoid mutating the input array
+      return [...categories].sort(function(a,b) {
+        const nameA = a?.name || ''
+        const nameB = b?.name || ''
+        return (nameA < nameB) ? -1 : (nameA > nameB) ? 1 : 0
       })
     }
   }

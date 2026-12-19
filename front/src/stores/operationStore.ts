@@ -14,13 +14,17 @@ export const useOperationStore = defineStore('operation', {
       this.operations = {}
       this.storeLoaded = false
     },
-    retrieveOperations(accounts: Account[]) {
+    async retrieveOperations(accounts: Account[]) {
       this.operations = {} // reset to prevent duplication of operations
-      Promise.all(accounts.map(
-        async (account) => this.retrieveOperationsForAccount(account))
-      ).then(
-        () => this.storeLoaded = true
-      )
+      try {
+        await Promise.all(accounts.map(
+          async (account) => this.retrieveOperationsForAccount(account))
+        )
+        this.storeLoaded = true
+      } catch (error) {
+        console.error('operationStore - Failed to retrieve operations:', error)
+        this.storeLoaded = true // Still mark as loaded to prevent infinite loading
+      }
     },
     async retrieveOperationsForAccount(account: Account) {
       const res = await OperationService.getOperations(account)
@@ -31,17 +35,20 @@ export const useOperationStore = defineStore('operation', {
         }
     },
     getOperationByAccount(accountId: string) : OperationWithDaughters[] {
-      return this.operations[accountId] 
+      return this.operations[accountId] || []
     },
     getOperationByAccountAndCategory(accountId: string, categoryId: string) : OperationWithDaughters[] {
       const operations: OperationWithDaughters[] = []
-      for (const op of this.operations[accountId]) {
-        if (op.categoryId === categoryId) {
+      const accountOperations = this.operations[accountId] || []
+      for (const op of accountOperations) {
+        if (op?.categoryId === categoryId) {
           operations.push(op)
         }
-        for (const dau of op.daughters){
-          if (dau.categoryId === categoryId) {
-            operations.push(op)
+        if (op?.daughters) {
+          for (const dau of op.daughters){
+            if (dau?.categoryId === categoryId) {
+              operations.push(op)
+            }
           }
         }
       }
