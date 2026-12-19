@@ -35,6 +35,7 @@ export default defineComponent({
   name: 'HomeView',
   data() {
     return {
+      currentMonth: Time.getCurrentMonth(),
       loadingTimeout: null as ReturnType<typeof setTimeout> | null
     }
   },
@@ -62,11 +63,6 @@ export default defineComponent({
     AccountsWidget,
     Loader,
     NavMenu
-  },
-  data () {
-    return {
-      currentMonth: Time.getCurrentMonth()
-    }
   },
   computed: {
     css (): string {

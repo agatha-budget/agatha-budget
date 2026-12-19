@@ -148,18 +148,37 @@ export default defineComponent({
   methods: {
     async getBudgetData () {
       if (this.budget) {
-        BudgetDataService.getBudgetDataForMonth(this.budget, this.budgetMonth).then(
-          (categoryDataList) => {
-            this.categoryDataList = categoryDataList
-            this.initFormerAllocation()
-          }
-        )
-        BudgetDataService.getBudgetAmount(this.budget, this.budgetMonth).then(
-          (amount) => {
-            this.amountInBudget = amount
-          }
-        )
+        try {
+          // Use Promise.all to make both calls in parallel with timeout protection
+          const [categoryDataList, amount] = await Promise.all([
+            this.withTimeout(BudgetDataService.getBudgetDataForMonth(this.budget, this.budgetMonth), 10000, 'getBudgetDataForMonth'),
+            this.withTimeout(BudgetDataService.getBudgetAmount(this.budget, this.budgetMonth), 10000, 'getBudgetAmount')
+          ])
+          this.categoryDataList = categoryDataList
+          this.amountInBudget = amount
+          this.initFormerAllocation()
+        } catch (error) {
+          console.error('BudgetCmpt - Failed to load budget data:', error)
+          // Show user-friendly error
+          alert('Échec du chargement des données budgétaires. Veuillez rafraîchir la page.')
+        }
       }
+    },
+    withTimeout<T>(promise: Promise<T>, ms: number, operationName: string): Promise<T> {
+      return new Promise((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          reject(new Error(`Timeout after ${ms}ms for ${operationName}`))
+        }, ms)
+        promise
+          .then((result) => {
+            clearTimeout(timeoutId)
+            resolve(result)
+          })
+          .catch((error) => {
+            clearTimeout(timeoutId)
+            reject(error)
+          })
+      })
     },
     initFormerAllocation () {
       let category

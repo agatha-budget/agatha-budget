@@ -37,27 +37,31 @@ export default class BudgetDataService {
     if (budget.id == null) {
       return {}
     }
-    return budgetDataApi
-      .findBudgetData(budget.id, month, month)
-      .then((r: AxiosResponse) => {
-        return r.data[month]
-      })
-      .catch((e: AxiosError) => {
+    try {
+      const r = await budgetDataApi.findBudgetData(budget.id, month, month)
+      return r.data[month]
+    } catch (e) {
+      console.error('BudgetDataService - Failed to get budget data for month:', e)
+      if (e instanceof AxiosError) {
         redirectOnApiError(e)
-      })
+      }
+      throw e
+    }
   }
 
   public static async getBudgetAmount(budget: Budget, month: number): Promise<number> {
     if (budget.id == null) {
       return 0
     }
-    return budgetDataApi
-      .findTotalBudgetAmount(budget.id, month)
-      .then((r: AxiosResponse) => {
-        return r.data
-      })
-      .catch((e: AxiosError) => {
+    try {
+      const r = await budgetDataApi.findTotalBudgetAmount(budget.id, month)
+      return r.data
+    } catch (e) {
+      console.error('BudgetDataService - Failed to get budget amount:', e)
+      if (e instanceof AxiosError) {
         redirectOnApiError(e)
-      })
+      }
+      throw e
+    }
   }
 }
