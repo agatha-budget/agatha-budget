@@ -1,5 +1,5 @@
 export default class EventUtils {
-    public static getInputValue (e: Event): string {
+    public static getInputValue (e: Event): any {
       return (e.target as HTMLInputElement).value
     }
   

@@ -56,7 +56,7 @@ export default defineComponent({
       return Utils.centsToEurosDisplay(amount)
     },
     centsToSignedEurosDisplay(amount: number) : string {
-      const amoutString = Utils.centsToEurosDisplay(amount)
+      let amoutString = Utils.centsToEurosDisplay(amount)
       return (amount > 0) ? "+" + amoutString : amoutString
     },
     getClassDependingOnAmount (amount: number): string {

@@ -23,7 +23,7 @@ export const useOperationStore = defineStore('operation', {
       )
     },
     async retrieveOperationsForAccount(account: Account) {
-      const res = await OperationService.getOperations(account)
+      let res = await OperationService.getOperations(account)
         if (res.isOk()) {
           this.operations[account.id] = res.value
         } else {
@@ -51,7 +51,7 @@ export const useOperationStore = defineStore('operation', {
       if (operation.motherOperationId){
         this.addDaughterOperation(operation)
       } else {
-        const motherOperation = operationToOperationWithDaughter(operation)
+        let motherOperation = operationToOperationWithDaughter(operation)
         this.operations[operation.accountId] = Utils.insertInListSortedByDate(motherOperation, this.operations[operation.accountId])
       }
     },
@@ -71,8 +71,8 @@ export const useOperationStore = defineStore('operation', {
     },
     updateOperationWithDaugther(operation: Operation) {
       const index = this.getOperationIndex(operation.id, this.operations[operation.accountId])
-      const daugthers = this.operations[operation.accountId][index].daughters
-      const operationWithDaughters = operationToOperationWithDaughter(operation)
+      let daugthers = this.operations[operation.accountId][index].daughters
+      let operationWithDaughters = operationToOperationWithDaughter(operation)
       operationWithDaughters.daughters = daugthers
       if (index >= 0) {
         this.operations[operation.accountId].splice(index, 1, operationWithDaughters)

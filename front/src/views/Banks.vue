@@ -63,8 +63,8 @@ interface BanksData {
   bankAccounts: BankAccount[];
   bankAssociation: BankAssociationList;
   selectedBankId: string|null;
-  openBankForm: boolean;
-  bankLoaded: boolean;
+  openBankForm: Boolean;
+  bankLoaded: Boolean;
 }
 
 export default defineComponent({

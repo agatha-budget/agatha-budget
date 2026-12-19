@@ -1,6 +1,6 @@
 import Keycloak from "keycloak-js";
 
-const keycloakInstance = new Keycloak('/keycloak.json');
+const keycloakInstance = new Keycloak();
 
 interface CallbackOneParam<T1 = void, T2 = void> {
   (param1: T1): T2;
@@ -14,11 +14,7 @@ const Login = (onAuthenticatedCallback: CallbackOneParam): void => {
   keycloakInstance
     .init({ onLoad: "login-required" })
     .then(function (authenticated) {
-      if (authenticated) {
-        onAuthenticatedCallback()
-      } else {
-        alert('non authenticated')
-      }
+      authenticated ? onAuthenticatedCallback() : alert("non authenticated");
     })
     .catch((e) => {
       console.dir(e);
@@ -40,7 +36,7 @@ const UserRoles = (): string[] | undefined => {
   return keycloakInstance.resourceAccess["vuejs"].roles;
 };
 
-const updateToken = (successCallback?: (refreshed: boolean) => void) =>
+const updateToken = (successCallback: any) =>
   keycloakInstance.updateToken(5).then(successCallback).catch(doLogin);
 
 const doLogin = keycloakInstance.login;

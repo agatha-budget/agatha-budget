@@ -31,7 +31,7 @@ export default defineComponent({
     account (): Account | null {
       return useBudgetStore().getAccountById(this.accountId)
     },
-    syncedUntil(): string {
+    syncedUntil(): String {
       return (this.account?.syncedUntil) ? Time.getDateStringFromTimestamp(this.account.syncedUntil) : ""
     }
   },
@@ -39,10 +39,10 @@ export default defineComponent({
     goToBanksPage () {
       router.push(RouterPages.banks)
     },
-    isSynced(): boolean {
+    isSynced(): Boolean {
       return (this.account?.syncedUntil != null) && (this.account?.syncedUntil > Time.now())
     },
-    isRecentlyUnsynced(): boolean {
+    isRecentlyUnsynced(): Boolean {
       return (this.account?.syncedUntil != null) && !this.isSynced() && (this.account?.syncedUntil > Time.get30DaysAgo())
     }
   }

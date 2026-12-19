@@ -18,12 +18,10 @@ const cb = (config: InternalAxiosRequestConfig) => {
 const configureAxiosKeycloak = (): void => {
   _axios.interceptors.request.use(
     (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
-      let _config = config
       if (KeyCloakService.IsLoggedIn()) {
-        KeyCloakService.UpdateToken(undefined);
-        _config = cb(config);
+        KeyCloakService.UpdateToken(cb(config));
       }
-      return _config;
+      return config;
     }
   );
 };
